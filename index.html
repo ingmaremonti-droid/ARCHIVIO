@@ -112,7 +112,7 @@ const badge=x=>x.fuori?`<span class="tag out">Fuori: ${esc(x.fuori)} · dal ${dt
 function outHtml(){const L=S.p.filter(x=>x.fuori).sort((a,b)=>a.dal-b.dal);
  return `<div class="sec"><h2>Pratiche fuori archivio (${L.length})</h2>`+(L.length?L.map(x=>`<div class="row"><div>${esc(x.c)}<br><span>${esc(x.n)}</span><br>${badge(x)}<br><span>Armadio ${esc(x.a)} · Faldone ${esc(x.f)}</span></div><button data-act="rt" data-v="${x.id}">Rientrata</button></div>`).join(""):`<span class="mu">Nessuna pratica fuori archivio.</span>`)+`</div>`}
 function trashHtml(){const L=P.filter(x=>x.del).sort((a,b)=>b.del-a.del);
- return `<div class="sec"><h2>Cestino (${L.length})<span>${L.length?`<button data-act="et">Svuota</button>`:""}</span></h2><p class="mu sm">Le pratiche restano nel cestino 30 giorni, poi vengono eliminate definitivamente.</p>`+(L.length?L.map(x=>`<div class="row"><div>${esc(x.c)}<br><span>${esc(x.n)} · Armadio ${esc(x.a)} · Faldone ${esc(x.f)}<br>Eliminata il ${dt(x.del)}</span></div><button data-act="rp" data-v="${x.id}">Ripristina</button><button data-act="dd" data-v="${x.id}">✕</button></div>`).join(""):`<span class="mu">Il cestino è vuoto.</span>`)+`</div>`}
+ return `<div class="sec"><h2>Cestino (${L.length})<span>${L.length?`<button data-act="rall">Ripristina tutto</button> <button data-act="et">Svuota</button>`:""}</span></h2><p class="mu sm">Le pratiche restano nel cestino 30 giorni, poi vengono eliminate definitivamente.</p>`+(L.length?L.map(x=>`<div class="row"><div>${esc(x.c)}<br><span>${esc(x.n)} · Armadio ${esc(x.a)} · Faldone ${esc(x.f)}<br>Eliminata il ${dt(x.del)}</span></div><button data-act="rp" data-v="${x.id}">Ripristina</button><button data-act="dd" data-v="${x.id}">✕</button></div>`).join(""):`<span class="mu">Il cestino è vuoto.</span>`)+`<p><button data-act="az">Azzera tutto l’archivio…</button></p></div>`}
 function setMany(ids,data){for(let i=0;i<ids.length;i+=400){const b=writeBatch(db);ids.slice(i,i+400).forEach(id=>b.update(rf("pratiche",id),data));b.commit().catch(console.error)}}
 const trash=ids=>setMany(ids,{del:Date.now()}),restore=ids=>setMany(ids,{del:0});
 function toast(m,fn){undo=fn;const t=$("#toast");t.innerHTML=`${esc(m)} <button data-act="undo">Annulla</button>`;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>{t.style.display="none";undo=null},8000)}
@@ -186,6 +186,9 @@ const A={
  rp:v=>restore([v]),
  dd:v=>{if(confirm("Eliminare definitivamente questa pratica?"))delMany([v])},
  et:()=>{const ids=P.filter(x=>x.del).map(x=>x.id);if(ids.length&&confirm("Eliminare definitivamente le "+ids.length+" pratiche nel cestino?"))delMany(ids)},
+ rall:()=>{const ids=P.filter(x=>x.del).map(x=>x.id);if(ids.length&&confirm("Ripristinare tutte le "+ids.length+" pratiche del cestino?"))restore(ids)},
+ az:()=>{if(prompt("Questa operazione elimina DEFINITIVAMENTE tutte le pratiche (anche quelle nel cestino) e tutti gli armadi.\n\nPer confermare scrivi AZZERA:")!=="AZZERA")return;
+  delMany(P.map(x=>x.id));AD.forEach(x=>deleteDoc(rf("armadi",x.name)).catch(console.error));selA=selF=null;view=null},
  undo:()=>{const f=undo;undo=null;$("#toast").style.display="none";if(f)f()},
  pr:()=>{const L=S.p.filter(x=>x.a===selA&&x.f===selF).sort((a,b)=>nat(a.c,b.c));
   $("#pa").innerHTML=`<h1>Armadio ${esc(selA)} · Faldone ${esc(selF)}</h1><p>${L.length} pratiche · stampato il ${dt(Date.now())}</p><table><tr><th>Cognome</th><th>Pratica</th></tr>`+L.map(x=>`<tr><td>${esc(x.c)}</td><td>${esc(x.n)}${x.fuori?" (fuori: "+esc(x.fuori)+")":""}</td></tr>`).join("")+`</table>`;
@@ -204,7 +207,9 @@ $("#q").addEventListener("input",e=>{q=e.target.value;if(S)render()});
 $("#file").addEventListener("change",async e=>{
  const f=e.target.files[0];if(!f)return;
  const key=x=>[x.c,x.n,x.a,x.f].join("|"),have=new Set(S.p.map(key));
- const rows=parse(await f.text()).slice(1).filter(r=>r[2]&&r[3]).map(r=>({c:r[0].trim(),n:r[1].trim(),a:r[2].trim(),f:r[3].trim()})).filter(x=>!have.has(key(x)));
+ const txt=await f.text();
+ if(!/^\ufeff?"?Cognome"?\s*[;,]/i.test(txt)){e.target.value="";alert("Il file non è un CSV valido. Scegli il file archivio-pratiche.csv, non il file Excel (.xlsx).");return}
+ const rows=parse(txt).slice(1).filter(r=>r[2]&&r[3]).map(r=>({c:r[0].trim(),n:r[1].trim(),a:r[2].trim(),f:r[3].trim()})).filter(x=>x.a.length<=20&&x.f.length<=20&&!have.has(key(x)));
  e.target.value="";
  if(!rows.length){alert("Nessuna pratica nuova da importare.");return}
  if(!confirm("Importare "+rows.length+" pratiche nuove?"))return;
