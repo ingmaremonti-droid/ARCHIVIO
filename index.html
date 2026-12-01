@@ -58,7 +58,7 @@ body.locked header,body.locked main{display:none}
 <p class="mu sm">I dati si sincronizzano tra i tuoi dispositivi e restano disponibili anche senza internet. Il primo accesso su ogni dispositivo richiede la connessione.</p></div></div>
 <header><h1>Archivio pratiche</h1>
 <input id="q" type="search" placeholder="Cerca cognome o pratica…" autocomplete="off">
-<div class="tb"><button data-act="exp">Esporta</button><button data-act="imp">Importa</button><button data-act="out" id="bout">Fuori archivio</button><button data-act="tr" id="btr">Cestino</button><button data-act="pw">Cambia password</button><button data-act="lock">Esci</button><span id="st" class="mu sm"></span><input id="file" type="file" accept=".csv,text/csv" hidden></div></header>
+<div class="tb"><button data-act="expx">Esporta Excel</button><button data-act="exp">Esporta CSV</button><button data-act="imp">Importa</button><button data-act="out" id="bout">Fuori archivio</button><button data-act="tr" id="btr">Cestino</button><button data-act="pw">Cambia password</button><button data-act="lock">Esci</button><span id="st" class="mu sm"></span><input id="file" type="file" accept=".csv,text/csv" hidden></div></header>
 <main><div id="arm" class="arms"></div><div id="det"></div></main>
 <div id="pa"></div><div id="toast"></div>
 <dialog id="dlg"><div>
@@ -195,6 +195,7 @@ const A={
   window.print()},
  np:()=>openDlg(null),
  ep:v=>openDlg(v),
+ expx:async()=>{try{const {buildXlsx}=await import("./xlsx.js");const a=document.createElement("a");a.href=URL.createObjectURL(buildXlsx(S.p));a.download="PRATICHE UNICO ARMADIO.xlsx";a.click()}catch(e){console.error(e);alert("Esportazione Excel non riuscita. Controlla di aver caricato anche il file xlsx.js su GitHub.")}},
  exp:()=>{const csv=["Cognome;Pratica;Armadio;Numero",...S.p.map(x=>[x.c,x.n,x.a,x.f].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";"))].join("\r\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="archivio-pratiche.csv";a.click()},
  imp:()=>$("#file").click(),
