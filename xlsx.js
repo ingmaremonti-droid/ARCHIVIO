@@ -27,7 +27,7 @@ function zip(files){
  return new Blob([...parts,...cd,new Uint8Array(end.buffer)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
 }
 const cell=(r,c,s,t)=>t===""||t==null?`<c r="${c}${r}" s="${s}"/>`:`<c r="${c}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(t)}</t></is></c>`;
-function field(vals){const m=new Map(),items=[];const ix=vals.map(v=>{const k=typeof v+":"+v;if(!m.has(k)){m.set(k,items.length);items.push(v)}return m.get(k)});return{items,ix}}
+function field(vals){const m=new Map(),items=[];const ix=vals.map(v=>{if(typeof v==="string")v=v.slice(0,255);const k=typeof v==="string"?"s:"+v.toLowerCase():typeof v+":"+v;if(!m.has(k)){m.set(k,items.length);items.push(v)}return m.get(k)});return{items,ix}}
 function cacheField(name,F){
  const it=F.items,nums=it.filter(v=>typeof v==="number"),strs=it.filter(v=>typeof v==="string");let a="";
  if(it.includes(null))a+=' containsBlank="1"';

@@ -50,6 +50,7 @@ body.locked header,body.locked main{display:none}
 #toast button{margin-left:8px;background:#2563eb;color:#fff;border:0}
 #pa{display:none}
 @media print{body>*:not(#pa){display:none!important}body{background:#fff!important;padding:0}#pa{display:block;color:#000;font-family:system-ui,sans-serif}#pa h1{font-size:28px;margin:0 0 4px}#pa table{width:100%;border-collapse:collapse;margin-top:12px}#pa td,#pa th{border:1px solid #999;padding:6px 8px;text-align:left;font-size:14px}}
+.bkb{display:none;max-width:900px;margin:0 auto;padding:0 14px}body.locked .bkb{display:none!important}
 </style></head><body class="locked">
 <div id="lock"><div class="lk"><h1 id="lk-t">Accedi</h1>
 <label>Email<input id="lk-u" type="email" autocomplete="username"></label>
@@ -58,9 +59,19 @@ body.locked header,body.locked main{display:none}
 <p class="mu sm">I dati si sincronizzano tra i tuoi dispositivi e restano disponibili anche senza internet. Il primo accesso su ogni dispositivo richiede la connessione.</p></div></div>
 <header><h1>Archivio pratiche</h1>
 <input id="q" type="search" placeholder="Cerca cognome o pratica…" autocomplete="off">
-<div class="tb"><button data-act="expx">Esporta Excel</button><button data-act="exp">Esporta CSV</button><button data-act="imp">Importa</button><button data-act="out" id="bout">Fuori archivio</button><button data-act="tr" id="btr">Cestino</button><button data-act="pw">Cambia password</button><button data-act="lock">Esci</button><span id="st" class="mu sm"></span><input id="file" type="file" accept=".csv,text/csv" hidden></div></header>
+<div class="tb"><button data-act="expx">Esporta Excel</button><button data-act="exp">Esporta CSV</button><button data-act="bk">Backup</button><button data-act="imp">Importa</button><button data-act="out" id="bout">Fuori archivio</button><button data-act="tr" id="btr">Cestino</button><button data-act="pw">Cambia password</button><button data-act="lock">Esci</button><span id="st" class="mu sm"></span><input id="file" type="file" accept=".csv,text/csv" hidden></div></header>
+<div id="bkb" class="bkb"></div>
 <main><div id="arm" class="arms"></div><div id="det"></div></main>
 <div id="pa"></div><div id="toast"></div>
+<dialog id="bkd"><div>
+<h2 style="font-size:17px;margin:0 0 10px">Backup in Excel</h2>
+<label>Frequenza<select id="bk-m"><option value="0">Solo manuale</option><option value="w">Ogni settimana</option><option value="m">Ogni mese</option></select></label>
+<label id="bk-dl">Giorno<select id="bk-d"></select></label>
+<p id="bk-f" class="mu sm"></p>
+<div class="bt" style="justify-content:flex-start;flex-wrap:wrap"><button id="bk-pick">Scegli cartella…</button><button id="bk-now">Esegui backup ora</button></div>
+<p id="bk-r" class="sm"></p>
+<p class="mu sm">Il file è lo stesso di «Esporta Excel». Il backup parte quando apri l’app nel giorno scelto, oppure alla prima apertura dopo quel giorno. Ad app chiusa non può partire.</p>
+<div class="bt"><button id="bk-ok" class="pr">Chiudi</button></div></div></dialog>
 <dialog id="dlg"><div>
 <label>Cognome<input id="fc"></label><label>Pratica<input id="fn"></label>
 <label>Armadio<select id="fa"></select></label><label>Faldone<input id="ff"></label>
@@ -76,9 +87,9 @@ const COL=["#2563eb","#16a34a","#ea580c","#9333ea","#db2777","#0891b2","#ca8a04"
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const nat=(a,b)=>String(a).localeCompare(String(b),"it",{numeric:true});
-let S=null,uid=null,AD=[],P=[],un=[],selA=null,selF=null,q="",editId=null,warned=false,view=null,undo=null,tt=null;
+let S=null,uid=null,AD=[],P=[],un=[],selA=null,selF=null,q="",editId=null,warned=false,view=null,undo=null,tt=null,bkChecked=false;
 const cl=n=>collection(db,"utenti",uid,n),rf=(n,id)=>doc(db,"utenti",uid,n,id);
-function rebuild(){S={armadi:[...new Set([...AD.map(x=>x.name),...P.map(x=>x.a)])].sort(nat),vuoti:Object.fromEntries(AD.map(x=>[x.name,x.vuoti])),p:P.filter(x=>!x.del)};render()}
+function rebuild(){S={armadi:[...new Set([...AD.map(x=>x.name),...P.map(x=>x.a)])].sort(nat),vuoti:Object.fromEntries(AD.map(x=>[x.name,x.vuoti])),p:P.filter(x=>!x.del)};render();if(!bkChecked&&S.p.length){bkChecked=true;checkBackup().catch(console.error)}}
 const fail=e=>{console.error(e);if(!warned){warned=true;alert("Impossibile leggere i dati ("+e.code+"). Controlla le regole di Firestore.")}};
 function startSync(){un=[
  onSnapshot(cl("pratiche"),sn=>{P=sn.docs.map(d=>({id:d.id,c:"",n:"",a:"",f:"",fuori:"",dal:0,del:0,...d.data()}));const old=P.filter(x=>x.del&&Date.now()-x.del>2592e6).map(x=>x.id);if(old.length)delMany(old);rebuild()},fail),
@@ -86,7 +97,7 @@ function startSync(){un=[
 function stopSync(){un.forEach(f=>f());un=[];AD=[];P=[]}
 onAuthStateChanged(auth,u=>{
  stopSync();
- if(u){uid=u.uid;S={armadi:[],vuoti:{},p:[]};startSync();document.body.classList.remove("locked");render()}
+ if(u){uid=u.uid;S={armadi:[],vuoti:{},p:[]};bkChecked=false;startSync();document.body.classList.remove("locked");render()}
  else{uid=S=null;selA=selF=null;q="";$("#q").value="";document.body.classList.add("locked")}
 });
 async function doLogin(){
@@ -189,6 +200,9 @@ const A={
  rall:()=>{const ids=P.filter(x=>x.del).map(x=>x.id);if(ids.length&&confirm("Ripristinare tutte le "+ids.length+" pratiche del cestino?"))restore(ids)},
  az:()=>{if(prompt("Questa operazione elimina DEFINITIVAMENTE tutte le pratiche (anche quelle nel cestino) e tutti gli armadi.\n\nPer confermare scrivi AZZERA:")!=="AZZERA")return;
   delMany(P.map(x=>x.id));AD.forEach(x=>deleteDoc(rf("armadi",x.name)).catch(console.error));selA=selF=null;view=null},
+ bk:()=>{bkFill();$("#bk-r").textContent="";$("#bkd").showModal()},
+ bkgo:async()=>{try{const w=await runBackup();if(w)bkBanner("Backup eseguito "+w+".",false)}catch(e){console.error(e);alert("Backup non riuscito: "+(e.message||e))}},
+ bkx:()=>{$("#bkb").style.display="none"},
  undo:()=>{const f=undo;undo=null;$("#toast").style.display="none";if(f)f()},
  pr:()=>{const L=S.p.filter(x=>x.a===selA&&x.f===selF).sort((a,b)=>nat(a.c,b.c));
   $("#pa").innerHTML=`<h1>Armadio ${esc(selA)} · Faldone ${esc(selF)}</h1><p>${L.length} pratiche · stampato il ${dt(Date.now())}</p><table><tr><th>Cognome</th><th>Pratica</th></tr>`+L.map(x=>`<tr><td>${esc(x.c)}</td><td>${esc(x.n)}${x.fuori?" (fuori: "+esc(x.fuori)+")":""}</td></tr>`).join("")+`</table>`;
@@ -216,5 +230,48 @@ $("#file").addEventListener("change",async e=>{
  if(!confirm("Importare "+rows.length+" pratiche nuove?"))return;
  for(let i=0;i<rows.length;i+=400){const b=writeBatch(db);rows.slice(i,i+400).forEach(x=>b.set(doc(cl("pratiche")),x));b.commit().catch(console.error)}
 });
+// ---- backup in Excel
+const BK="ap-backup",DAYS=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"],hasDir=!!window.showDirectoryPicker;
+const bkGet=()=>{try{return{m:"0",d:1,last:"",...JSON.parse(localStorage.getItem(BK)||"{}")}}catch(e){return{m:"0",d:1,last:""}}};
+const bkSet=o=>{try{localStorage.setItem(BK,JSON.stringify({...bkGet(),...o}))}catch(e){}};
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open("ap-backup",1);r.onupgradeneeded=()=>r.result.createObjectStore("h");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+async function dirGet(){try{const d0=await idb();return await new Promise(ok=>{const r=d0.transaction("h").objectStore("h").get("dir");r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch(e){return null}}
+async function dirSet(h){const d0=await idb();return new Promise((ok,ko)=>{const t=d0.transaction("h","readwrite");t.objectStore("h").put(h,"dir");t.oncomplete=ok;t.onerror=()=>ko(t.error)})}
+function bkDue(){const s=bkGet();if(s.m==="0")return false;const t=new Date();t.setHours(0,0,0,0);let o=new Date(t);
+ if(s.m==="w")o.setDate(t.getDate()-((t.getDay()-s.d+7)%7));
+ else{o=new Date(t.getFullYear(),t.getMonth(),s.d);if(o>t)o=new Date(t.getFullYear(),t.getMonth()-1,s.d)}
+ return !s.last||s.last<ymd(o)}
+async function runBackup(){
+ if(!S||!S.p.length){alert("Non c’è ancora nessuna pratica da salvare.");return false}
+ const h=hasDir?await dirGet():null;
+ if(h&&(await h.queryPermission({mode:"readwrite"}))!=="granted"&&(await h.requestPermission({mode:"readwrite"}))!=="granted"){alert("Permesso alla cartella negato.");return false}
+ const {buildXlsx}=await import("./xlsx.js"),blob=buildXlsx(S.p),name="PRATICHE UNICO ARMADIO - backup "+ymd(new Date())+".xlsx";
+ let where="nella cartella Download";
+ if(h){const w=await(await h.getFileHandle(name,{create:true})).createWritable();await w.write(blob);await w.close();where="nella cartella «"+h.name+"»"}
+ else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+ bkSet({last:ymd(new Date())});return where;
+}
+function bkBanner(m,ask){const b=$("#bkb");b.innerHTML=`<div class="sec">${m} ${ask?`<button data-act="bkgo">Esegui backup</button> `:""}<button data-act="bkx">${ask?"Più tardi":"OK"}</button></div>`;b.style.display="block"}
+async function checkBackup(){
+ if(!bkDue())return;
+ const h=hasDir?await dirGet():null;
+ if(h&&(await h.queryPermission({mode:"readwrite"}))==="granted"){try{const w=await runBackup();if(w)bkBanner("Backup programmato eseguito "+w+".",false)}catch(e){console.error(e);bkBanner("Backup programmato non riuscito.",true)}return}
+ bkBanner("È il giorno del backup programmato.",true);
+}
+async function bkFill(){
+ const s=bkGet(),sel=$("#bk-d");$("#bk-m").value=s.m;
+ sel.innerHTML=s.m==="w"?DAYS.map((n,i)=>`<option value="${i}">${n}</option>`).join(""):Array.from({length:28},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join("");
+ sel.value=String(s.d);$("#bk-dl").style.display=s.m==="0"?"none":"block";
+ $("#bk-dl").firstChild.textContent=s.m==="w"?"Giorno della settimana":"Giorno del mese";
+ $("#bk-pick").style.display=hasDir?"":"none";
+ const h=hasDir?await dirGet():null;
+ $("#bk-f").textContent=(hasDir?(h?"Cartella scelta: «"+h.name+"». ":"Nessuna cartella scelta: il file va in Download. "):"Questo browser non permette di scegliere la cartella: il file viene scaricato in Download. ")+(s.last?"Ultimo backup: "+s.last.split("-").reverse().join("/")+".":"Nessun backup eseguito finora.");
+}
+$("#bk-m").onchange=e=>{bkSet({m:e.target.value,d:1});bkFill()};
+$("#bk-d").onchange=e=>bkSet({d:+e.target.value});
+$("#bk-ok").onclick=()=>$("#bkd").close();
+$("#bk-pick").onclick=async()=>{try{await dirSet(await showDirectoryPicker({mode:"readwrite"}));bkFill()}catch(e){if(e.name!=="AbortError")alert("Impossibile scegliere la cartella.")}};
+$("#bk-now").onclick=async()=>{try{const w=await runBackup();if(w)$("#bk-r").textContent="Backup eseguito "+w+".";bkFill()}catch(e){console.error(e);$("#bk-r").textContent="Backup non riuscito: "+(e.message||e)}};
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script></body></html>
